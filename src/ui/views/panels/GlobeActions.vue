@@ -26,6 +26,9 @@ const tilted = computed(() => Boolean(camera.value?.tilted));
   <UiButton id="share-btn" :aria-label="t('Copy share link')" :title="t('Copy share link')" @click="act('share')">
     <span class="share-icon" aria-hidden="true">&#x1F517;</span>
   </UiButton>
+  <UiButton id="locate-me" :aria-label="t('Fly to my location')" :title="t('Fly to my location')" @click="act('locate')">
+    <UiIcon name="my_location" :size="null" />
+  </UiButton>
   <UiButton id="tilt-map-view" :aria-label="tilted ? t('Return map to straight-down view') : t('Tilt map to oblique view')" :pressed="tilted" :title="t('Toggle straight-down and tilted map views')" @click="act('tilt')">
     <UiIcon name="view_in_ar" :size="null" />
   </UiButton>

@@ -116,6 +116,7 @@ export function createSelection({ state, services, parts }) {
     // Cleared first: the styling path reads the selection from state.
     if (entry) parts.rendering.paintSelected(entry);
     state._overlayHost.clearSource(TRANSIT_SELECTED_OVERLAY_SOURCE_ID);
+    state._panel?.invalidate(); // prism26: the line chip follows the selection
   }
 
   /**
@@ -136,6 +137,7 @@ export function createSelection({ state, services, parts }) {
     parts.rendering.paintSelected(entry);
     parts.trails.select(entry);
     refreshSelectedCard(true);
+    state._panel?.invalidate(); // prism26: offer "only line N"
     governorRequestRender('transit-select');
   }
 
