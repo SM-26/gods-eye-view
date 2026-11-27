@@ -210,6 +210,7 @@ export function createLifecycle({ state, services, parts }) {
       if (!state._enabled) return;
       parts.ingestion.sweepAgedVehicles(Date.now());
       if (state._activeFeeds.size === 0) return;
+      parts.alerts?.poll(); // prism26: service alerts, at most once a minute
       const generation = state._generation;
       await Promise.all(
         [...state._activeFeeds.values()].map((feed) =>

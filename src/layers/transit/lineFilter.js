@@ -6,6 +6,7 @@
 // models, DETECT labels and picks all follow the filter.
 import { t } from '../../i18n/index.js';
 import { transitRouteLabel } from '../../data/transitFeeds.js';
+import { TRANSIT_ALERT_COLOR, alertsForLine } from './alerts.js';
 
 /** Line text a link may carry: no `_` or `.`, which the `lo=` codec uses. */
 export const TRANSIT_LINE_GRAMMAR = /^[0-9a-z-]{1,8}$/;
@@ -46,11 +47,15 @@ export function createLineFilter({ state, parts }) {
       if (!Object.hasOwn(params, 'line')) return true;
       return apply(normalizeTransitLine(params.line));
     },
-    /** One chip: clear the filter, or filter to the selected vehicle's line. */
+    /**
+     * One chip (clear the filter, or filter to the selected vehicle's line)
+     * and the disruptions: on the filtered line in full, otherwise a count.
+     */
     getRowControls() {
       const selected = state._vehicles.get(state._selectedKey);
       const line = state._line || transitEntryLine(state, selected);
-      if (!line) return { chips: [], legend: [] };
+      const legend = alertLegend();
+      if (!line) return { chips: [], legend };
       const on = state._line === line;
       return {
         chips: [
@@ -67,8 +72,24 @@ export function createLineFilter({ state, parts }) {
             params: { line: on ? null : line },
           },
         ],
-        legend: [],
+        legend,
       };
     },
   };
+
+  function alertLegend() {
+    if (state._line) {
+      return alertsForLine(state, state._line)
+        .slice(0, 4)
+        .map((alert) => ({
+          label: `⚠ ${alert.header}`.slice(0, 80),
+          color: TRANSIT_ALERT_COLOR,
+          blurb: [alert.description, alert.url].filter(Boolean).join(' · '),
+        }));
+    }
+    const count = alertsForLine(state, null).length;
+    return count
+      ? [{ label: t('⚠ Disruptions'), color: TRANSIT_ALERT_COLOR, count }]
+      : [];
+  }
 }

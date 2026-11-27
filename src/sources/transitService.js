@@ -1,4 +1,5 @@
 import { createTransitHistory } from './transitHistoryStore.js';
+import { createTransitAlerts } from './transitAlerts.js';
 /**
  * GTFS-Realtime transit proxy for the Transit data layer.
  *
@@ -128,6 +129,7 @@ export function createTransitService({ fetchImpl = fetch } = {}) {
     globalMax: TRANSIT_ADMISSION_MAX_GLOBAL,
   });
   const ttlSeconds = Math.ceil(TRANSIT_PROXY_TTL_MS / 1000);
+  const alerts = createTransitAlerts({ fetchImpl }); // prism26
 
   function reply(status, body, headers) {
     return new Response(body, { status, headers });
@@ -244,6 +246,13 @@ export function createTransitService({ fetchImpl = fetch } = {}) {
       return reply(200, JSON.stringify({ feeds: publicTransitCatalog() }), {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'public, max-age=3600',
+      });
+    }
+    if (route.route === 'alerts') {
+      const { status, body } = await alerts.answer(route.feed);
+      return reply(status, body, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
       });
     }
     const { feed } = route;

@@ -78,6 +78,12 @@ export function resolveTransitRoute(url) {
   const pathname = String(url || '').split('?')[0];
   if (pathname === '/feeds' || pathname === '/feeds/')
     return { route: 'feeds' };
+  // prism26: /alerts/<feedId> for a feed that registers an alertsUrl.
+  const alerts = /^\/alerts\/([a-z0-9-]{1,40})\/?$/.exec(pathname);
+  if (alerts) {
+    const feed = getTransitFeed(alerts[1]);
+    return feed?.alertsUrl ? { route: 'alerts', feed } : null;
+  }
   const match = /^\/(vehicles|trail)\/([^/]+)(?:\/([^/]+))?\/?$/.exec(pathname);
   if (!match) return null;
   let id, vehicleId;

@@ -11,6 +11,7 @@ import { createLifecycle } from './lifecycle.js';
 import { createTesting } from './testing.js';
 import { createTransitCockpitSubject } from './cockpitSubject.js';
 import { createLineFilter } from './lineFilter.js';
+import { createAlerts } from './alerts.js';
 import { TRANSIT_POLL_MS } from './policy.js';
 
 /**
@@ -55,6 +56,7 @@ export function createTransitLayer({
   parts.lifecycle = createLifecycle(context);
   parts.testing = createTesting(context);
   parts.cockpit = createTransitCockpitSubject(context);
+  parts.alerts = createAlerts(context); // prism26
 
   return Object.assign(
     { updateInterval: TRANSIT_POLL_MS },

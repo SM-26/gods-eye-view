@@ -29,7 +29,7 @@ const SURFACES = {
   'views/panels/PhoneTabBar.vue': [1, 0, 1],
   'views/panels/GlobeCompass.vue': [1, 0, 1],
   // Clear, share, tilt and reset; the clear, tilt and reset glyphs.
-  'views/panels/GlobeActions.vue': [4, 0, 3],
+  'views/panels/GlobeActions.vue': [5, 0, 4], // prism26: + locate
   'views/panels/ImagerySplitView.vue': [1, 0, 0],
   // The body's buttons and the footer's.
   'views/panels/SceneDialog.vue': [2, 0, 0],

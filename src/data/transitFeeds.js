@@ -1287,6 +1287,8 @@ export const TRANSIT_FEED_REGISTRY = Object.freeze([
     center: { lat: 50.08, lon: 14.45 },
     loadRadiusKm: 60,
     url: 'https://api.golemio.cz/v2/vehiclepositions/gtfsrt/vehicle_positions.pb',
+    // prism26: GTFS-RT ServiceAlerts (mimořádnosti), keyless like the positions.
+    alertsUrl: 'https://api.golemio.cz/v2/vehiclepositions/gtfsrt/alerts.pb',
     license: 'CC BY',
     licenseUrl: 'https://pid.cz/o-systemu/opendata/',
     attribution: 'Pražská integrovaná doprava (PID) / Golemio',
@@ -2051,5 +2053,6 @@ export function publicTransitCatalog() {
     licenseUrl: feed.licenseUrl,
     attribution: feed.attribution,
     historyRetention: feed.historyRetention === true,
+    hasAlerts: typeof feed.alertsUrl === 'string', // prism26
   }));
 }

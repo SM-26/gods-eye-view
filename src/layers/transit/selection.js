@@ -1,3 +1,5 @@
+import { alertCardLines } from './alerts.js';
+import { transitEntryLine } from './lineFilter.js';
 import {
   SELECTED_CARD_REFRESH_MS,
   TRANSIT_SELECTED_OVERLAY_SOURCE_ID,
@@ -81,6 +83,8 @@ export function createSelection({ state, services, parts }) {
       entry,
       t,
     );
+    // prism26: the disruptions that name this vehicle's line.
+    copy.details.push(...alertCardLines(state, transitEntryLine(state, entry)));
     // The TEXT is what the throttle is for, and it is republished only when
     // it has changed: the anchor is live through its getter, so re-sending
     // an identical card would only make the host re-solve its layout.
