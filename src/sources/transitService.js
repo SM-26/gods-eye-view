@@ -109,7 +109,7 @@ export async function fetchTransitFeed(
  * @param {{fetchImpl?: typeof fetch}} [options]
  * @returns {{handle: (request: Request) => Promise<Response>, close: () => void}}
  */
-export function createTransitService({ fetchImpl = fetch } = {}) {
+export function createTransitService({ fetchImpl = fetch, lines = null } = {}) {
   /** @type {Map<string, {at:number, body:string, host:string}>} feedId → snapshot */
   const cache = new Map();
   const history = createTransitHistory();
@@ -246,6 +246,16 @@ export function createTransitService({ fetchImpl = fetch } = {}) {
       return reply(200, JSON.stringify({ feeds: publicTransitCatalog() }), {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'public, max-age=3600',
+      });
+    }
+    if (route.route === 'lines') {
+      // prism26: built server-side (server/providers/transitLines.js).
+      const { status, body } = lines
+        ? lines.answer(route.feed, route.line)
+        : { status: 404, body: JSON.stringify({ error: 'No route lines' }) };
+      return reply(status, body, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': status === 200 ? 'public, max-age=3600' : 'no-store',
       });
     }
     if (route.route === 'alerts') {

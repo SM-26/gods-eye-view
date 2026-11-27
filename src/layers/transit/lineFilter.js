@@ -36,6 +36,7 @@ export function createLineFilter({ state, parts }) {
     if (line === state._line) return true;
     state._line = line;
     parts.rendering.requestVisibility();
+    void parts.routeLines?.sync();
     state._panel?.invalidate();
     return true;
   }
