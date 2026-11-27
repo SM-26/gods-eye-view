@@ -298,7 +298,27 @@ function satelliteFilterOption() {
   });
 }
 
+// prism26: one transit line (src/layers/transit/lineFilter.js). No `_` or `.`
+// in the grammar: the `lo=` codec splits on them.
+const TRANSIT_LINE_GRAMMAR = /^[0-9a-z-]{1,8}$/;
+function transitLineOption(key, token) {
+  const bounded = (value) => {
+    if (value === null || value === undefined) return null;
+    const raw = String(value).trim().toLowerCase();
+    return TRANSIT_LINE_GRAMMAR.test(raw) ? raw : null;
+  };
+  return Object.freeze({
+    key,
+    token,
+    defaultValue: null,
+    normalize: bounded,
+    encode: (value) => String(value),
+    decode: bounded,
+  });
+}
+
 const OPTION_GROUPS = Object.freeze({
+  transit: Object.freeze([transitLineOption('line', 'n')]),
   // One view for every station network together: the US AQI (default) or
   // one rated pollutant. Providers are not part of the state.
   'air-quality': Object.freeze([
@@ -775,7 +795,12 @@ export const LAYER_STATE_REGISTRY = Object.freeze([
     disposition: 'enabled+options',
     optionOwner: 'traffic',
   }),
-  Object.freeze({ id: 'transit', token: 'j', disposition: 'enabled-only' }),
+  Object.freeze({
+    id: 'transit',
+    token: 'j',
+    disposition: 'enabled+options',
+    optionOwner: 'transit',
+  }),
   Object.freeze({
     id: 'weather-cyclones',
     token: 'y',

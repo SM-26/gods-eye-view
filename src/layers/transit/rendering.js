@@ -6,6 +6,7 @@ import {
   findQuery,
 } from '../../render/rendererOf.js';
 import { poseSignature } from '../../render/camera/poseSignature.js';
+import { transitLineShown } from './lineFilter.js';
 import { heightsOf } from '../../queries/heights.js';
 import { fromDegreesInto } from '../../geo/ellipsoid.js';
 import { Vec3 } from '../../geo/vector.js';
@@ -1128,7 +1129,12 @@ export function createRendering({ state, services, parts }) {
       // A held vehicle (cockpitSubject.js) is the camera's own: it stays in
       // play wherever the view looks.
       const held = entry.key === state._cockpitSubjectKey;
-      const visible = held || ((planes || bounds) && horizon && inFrustum);
+      const visible =
+        held ||
+        ((planes || bounds) &&
+          horizon &&
+          inFrustum &&
+          transitLineShown(state, entry));
       const visibility = (entry.visibility ||= {});
       visibility.bounds = bounds;
       visibility.boundsApplied = !planes;

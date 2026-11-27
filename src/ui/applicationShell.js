@@ -745,6 +745,7 @@ export class StyleManager extends ShellFacade {
     this._initLocationControls();
     this._initMobileShell();
     this._initShareButton();
+    this._initLocateButton();
     this._initCameraOrientationControls();
     this._initClearSelectedLayersButton();
     this._initHUDToggle();
@@ -1805,6 +1806,8 @@ export class StyleManager extends ShellFacade {
     if (store.owns(this._orientationToken, 'tilt')) store.publishCamera(null);
     if (this._clearLayersToken) store.detach(this._clearLayersToken);
     if (this._shareToken) store.detach(this._shareToken);
+    if (this._locateToken) store.detach(this._locateToken);
+    this._locateToken = null;
     if (this._orientationToken) store.detach(this._orientationToken);
     if (this._resetToken) store.detach(this._resetToken);
     this._clearLayersToken = this._shareToken = this._orientationToken = null;
@@ -1852,6 +1855,64 @@ export class StyleManager extends ShellFacade {
     const store = useGlobeActionsStore(applicationPinia());
     if (this._shareToken) store.detach(this._shareToken);
     this._shareToken = store.connect({ share: () => this._share() });
+  }
+
+  // ── Locate Button (prism26) ──────────────────
+
+  /**
+   * Wires the locate button, and `?locate` in the address: once the share
+   * link has restored (layers on), fly to the device's position. A link such
+   * as `/?locate#...&l=<layers>` is then a one-tap "what is around me" preset.
+   * @returns {void}
+   */
+  _initLocateButton() {
+    const store = useGlobeActionsStore(applicationPinia());
+    if (this._locateToken) store.detach(this._locateToken);
+    this._locateToken = store.connect({ locate: () => this._locate() });
+    const params = new URLSearchParams(globalThis.location?.search || '');
+    if (params.has('locate'))
+      void this.initialRestorePromise
+        .catch(() => {})
+        .then(() => this._locate());
+  }
+
+  /** Ask the browser where it is and fly there; say why when it cannot. */
+  async _locate() {
+    if (this._disposed) return;
+    if (!globalThis.navigator?.geolocation) {
+      this._showToast(t('Location is unavailable in this browser'));
+      return;
+    }
+    let position;
+    try {
+      position = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 15_000,
+          maximumAge: 60_000,
+        }),
+      );
+    } catch (error) {
+      this._showToast(
+        error?.code === 1
+          ? t('Location was not granted')
+          : t('Location is unavailable right now'),
+      );
+      return;
+    }
+    if (this._disposed) return;
+    const { latitude, longitude } = position.coords;
+    // ponytail: one fixed framing (3 km, 45° down) suits both "what flies
+    // over me" and "where is my tram"; make it a setting if that stops holding.
+    this.runImmediateNavigation('location', () =>
+      this.services.flyToLandmark?.(this.viewer, latitude, longitude, {
+        range: 3000,
+        pitch: -45,
+        heading: 0,
+        buildingHeight: 0,
+        duration: 2.0,
+      }),
+    );
   }
 
   /** Share or copy the current link, then say how it went. */

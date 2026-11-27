@@ -10,6 +10,7 @@ import { createQueries } from './queries.js';
 import { createLifecycle } from './lifecycle.js';
 import { createTesting } from './testing.js';
 import { createTransitCockpitSubject } from './cockpitSubject.js';
+import { createLineFilter } from './lineFilter.js';
 import { TRANSIT_POLL_MS } from './policy.js';
 
 /**
@@ -60,6 +61,7 @@ export function createTransitLayer({
     parts.lifecycle.methods,
     parts.queries.methods,
     parts.cockpit.methods,
+    createLineFilter(context),
     {
       /**
        * Select a vehicle by the id its card has, as a click on it does.

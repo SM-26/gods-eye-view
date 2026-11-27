@@ -95,6 +95,8 @@ export function createState({ services }) {
   /** Where the next warm window starts among the cold cells: no cell waits for ever. */
   state._floorCursor = 0;
 
+  /** prism26: the one line shown (lineFilter.js), or null for every line. */
+  state._line = null;
   /** @type {string|null} */
   state._selectedKey = null;
   /** When the user last selected a vehicle, even the selected one (ms). */
