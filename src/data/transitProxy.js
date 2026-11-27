@@ -84,6 +84,12 @@ export function resolveTransitRoute(url) {
     const feed = getTransitFeed(alerts[1]);
     return feed?.alertsUrl ? { route: 'alerts', feed } : null;
   }
+  // prism26: /lines/<feedId>/<line> for a feed that registers a staticGtfsUrl.
+  const lines = /^\/lines\/([a-z0-9-]{1,40})\/([0-9a-z-]{1,8})\/?$/.exec(pathname);
+  if (lines) {
+    const feed = getTransitFeed(lines[1]);
+    return feed?.staticGtfsUrl ? { route: 'lines', feed, line: lines[2] } : null;
+  }
   const match = /^\/(vehicles|trail)\/([^/]+)(?:\/([^/]+))?\/?$/.exec(pathname);
   if (!match) return null;
   let id, vehicleId;

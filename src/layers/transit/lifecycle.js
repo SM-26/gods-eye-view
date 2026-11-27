@@ -153,6 +153,7 @@ export function createLifecycle({ state, services, parts }) {
      */
     disable(viewer) {
       state._enabled = false;
+      parts.routeLines?.drop(); // prism26
       unbindVisibility();
       parts.testing._stopTransitProbeForTest();
       state._qaFixtureFloors?.clear();
@@ -211,6 +212,7 @@ export function createLifecycle({ state, services, parts }) {
       parts.ingestion.sweepAgedVehicles(Date.now());
       if (state._activeFeeds.size === 0) return;
       parts.alerts?.poll(); // prism26: service alerts, at most once a minute
+      void parts.routeLines?.sync(); // prism26: retries a line still building
       const generation = state._generation;
       await Promise.all(
         [...state._activeFeeds.values()].map((feed) =>
