@@ -103,7 +103,16 @@ test('the lookup route validates, caches and reports a failure', async (t) => {
     if (url.endsWith('/ffffff')) return new Response('', { status: 503 });
     return Response.json({
       now: Date.now(),
-      ac: [{ hex: '738060', lat: 32, lon: 34, alt_baro: 10000, seen_pos: 1 }],
+      ac: [
+        {
+          hex: '738060',
+          r: '4X-EKM',
+          lat: 32,
+          lon: 34,
+          alt_baro: 10000,
+          seen_pos: 1,
+        },
+      ],
     });
   });
   const routes = new Map();
@@ -124,7 +133,9 @@ test('the lookup route validates, caches and reports a failure', async (t) => {
   assert.equal((await ask('/?icao24=../mil')).status, 400);
   assert.equal((await ask('/?icao24=738060', 'POST')).status, 405);
   assert.equal(calls, 0);
-  assert.equal((await ask('/?icao24=738060')).body.states[0][0], '738060');
+  const [state] = (await ask('/?icao24=738060')).body.states;
+  assert.equal(state[0], '738060');
+  assert.equal(state[1], null, 'a registration is not a callsign');
   await ask('/?icao24=738060');
   assert.equal(calls, 1);
   assert.equal((await ask('/?icao24=ffffff')).status, 502);

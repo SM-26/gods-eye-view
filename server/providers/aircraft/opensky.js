@@ -646,10 +646,15 @@ async function lookupAircraft(icao24) {
       signal: AbortSignal.timeout(3000),
     });
     if (!upstream.ok) throw new Error(`upstream HTTP ${upstream.status}`);
+    const payload = await readResponseJsonCapped(upstream, 256 * 1024);
+    // Without the registration, which would stand in for a missing callsign
+    // and drop the route the page holds for the real one.
+    const ac = (Array.isArray(payload?.ac) ? payload.ac : []).map((row) => ({
+      ...row,
+      r: undefined,
+    }));
     const body = JSON.stringify(
-      normalizeAdsbLolPointResponse(
-        await readResponseJsonCapped(upstream, 256 * 1024),
-      ),
+      normalizeAdsbLolPointResponse({ ...payload, ac }),
     );
     _lookupCache.delete(icao24);
     _lookupCache.set(icao24, { at: Date.now(), body });

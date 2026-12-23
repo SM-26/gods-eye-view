@@ -806,3 +806,49 @@ test("a type lookup overrides the feed's type and fills the type name", async ()
   assert.equal(next.klass, 'airliner');
   flightState.lifetime.abort();
 });
+
+test('prism26: a route survives a contact that drops out or briefly changes callsign', async () => {
+  const wait = () => new Promise((done) => setTimeout(done, 5));
+  for (const lose of [
+    async (data) => {
+      data.delete('738060');
+      await wait();
+    },
+    async () => wait(),
+  ]) {
+    let asked = 0;
+    const flightState = createFlightState({
+      services: services(),
+      source: {
+        async getEnrichment() {
+          asked++;
+          return {
+            found: true,
+            airline: 'El Al',
+            origin: { code: 'TLV' },
+            destination: { code: 'PRG' },
+          };
+        },
+      },
+    });
+    const enrichment = createEnrichment({
+      flightState,
+      services: enrichServices(),
+      parts: {},
+    });
+    const { data } = flightState.records;
+    data.set('738060', { callsign: 'ELY5123' });
+    enrichment._requestRouteEnrichment('738060');
+    await lose(data);
+    data.set('738060', { callsign: 'ELY5123', route: null });
+    enrichment._requestRouteEnrichment('738060');
+    assert.equal(data.get('738060').route?.destination.code, 'PRG');
+    assert.equal(data.get('738060').airline, 'El Al');
+    assert.equal(asked, 1);
+    // Another callsign's route is never taken.
+    data.set('738060', { callsign: 'ELY5124', route: null });
+    enrichment._requestRouteEnrichment('738060');
+    assert.equal(data.get('738060').route, null);
+    flightState.lifetime.abort();
+  }
+});

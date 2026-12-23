@@ -180,30 +180,48 @@ export function createEnrichment({
     );
   }
 
+  /** prism26: callsign → its found route. The queue asks once per session, so
+   *  a record that lost its route (it was away when the answer landed, or its
+   *  callsign changed and came back) takes it from here. */
+  const foundRoutes = new Map();
+
+  function _applyRoute(icao24, cs, data) {
+    const meta = flightState.records.data.get(icao24);
+    if (!meta) return;
+    // A late answer for a callsign the plane no longer flies is dropped.
+    if (
+      String(meta.callsign || '')
+        .trim()
+        .toUpperCase() !== cs
+    )
+      return;
+    meta.routeCallsign = cs;
+    meta.airline = data.airline || meta.airline;
+    if (data.origin && data.destination)
+      meta.route = { origin: data.origin, destination: data.destination };
+    if (icao24 === flightState._trackedIcao && flightState._trackedEntity)
+      parts.tracking._updateTrackedLabelModel(icao24);
+  }
+
   function _requestRouteEnrichment(icao24) {
     const cs = String(flightState.records.data.get(icao24)?.callsign || '')
       .trim()
       .toUpperCase();
     if (!/^[A-Z]{3}\d/.test(cs)) return; // airline-style callsigns only (LLL + digit); GA tails won't resolve
+    const known = foundRoutes.get(cs);
+    if (known) {
+      if (flightState.records.data.get(icao24)?.routeCallsign !== cs)
+        _applyRoute(icao24, cs, known);
+      return;
+    }
     _enqueueEnrich(
       `r:${cs}`,
       { kind: 'route', id: cs },
       (data) => {
-        const meta = flightState.records.data.get(icao24);
-        if (!meta) return;
-        // A late answer for a callsign the plane no longer flies is dropped.
-        if (
-          String(meta.callsign || '')
-            .trim()
-            .toUpperCase() !== cs
-        )
-          return;
-        meta.routeCallsign = cs;
-        meta.airline = data.airline || meta.airline;
-        if (data.origin && data.destination)
-          meta.route = { origin: data.origin, destination: data.destination };
-        if (icao24 === flightState._trackedIcao && flightState._trackedEntity)
-          parts.tracking._updateTrackedLabelModel(icao24);
+        foundRoutes.set(cs, data);
+        if (foundRoutes.size > PHOTO_CACHE_LIMIT)
+          foundRoutes.delete(foundRoutes.keys().next().value);
+        _applyRoute(icao24, cs, data);
       },
       true,
     ); // route lookups only fire for the TRACKED plane — front of the queue
