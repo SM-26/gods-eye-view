@@ -619,6 +619,47 @@ function warmOpenSkyCount() {
 }
 
 /**
+ * prism26: one aircraft by ICAO address from adsb.fi's open data (personal,
+ * non-commercial use, 1 request/s), cached this long. adsb.lol stalls every
+ * request carrying this app's User-Agent, so it is not asked here.
+ */
+const LOOKUP_CACHE_MS = 9000;
+const LOOKUP_CACHE_MAX = 40;
+/** After a failure, wait this long: a page's refresh waits on the lookup. */
+const LOOKUP_COOLDOWN_MS = 60_000;
+const _lookupCache = new Map();
+const _lookupInFlight = new Map();
+let _lookupRetryAt = 0;
+
+/** The aircraft as an OpenSky-shaped snapshot; `states` is empty when adsb.fi has no position. */
+async function lookupAircraft(icao24) {
+  const cached = _lookupCache.get(icao24);
+  if (cached && Date.now() - cached.at < LOOKUP_CACHE_MS) return cached.body;
+  if (Date.now() < _lookupRetryAt) throw new Error('cooling down');
+  return coalesceProxyRequest(_lookupInFlight, icao24, async () => {
+    const url = `https://opendata.adsb.fi/api/v2/hex/${icao24}`;
+    const upstream = await fetch(url, {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'gods-eye-view-tracked/1.0',
+      },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!upstream.ok) throw new Error(`upstream HTTP ${upstream.status}`);
+    const body = JSON.stringify(
+      normalizeAdsbLolPointResponse(
+        await readResponseJsonCapped(upstream, 256 * 1024),
+      ),
+    );
+    _lookupCache.delete(icao24);
+    _lookupCache.set(icao24, { at: Date.now(), body });
+    while (_lookupCache.size > LOOKUP_CACHE_MAX)
+      _lookupCache.delete(_lookupCache.keys().next().value);
+    return body;
+  }).promise;
+}
+
+/**
  * Vite plugin: OpenSky Network proxy with multi-mode auth and response caching.
  *
  * Supports four auth modes controlled by OPENSKY_AUTH_MODE env:
@@ -637,6 +678,35 @@ function warmOpenSkyCount() {
  */
 export function openSkyProxy() {
   const installMiddleware = (server) => {
+    // prism26: the followed aircraft, when the OpenSky snapshot lacks it.
+    server.middlewares.use('/api/flights/lookup', async (req, res) => {
+      const reply = (status, body, headers = {}) => {
+        res.writeHead(status, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+          ...headers,
+        });
+        res.end(body);
+      };
+      if (req.method !== 'GET')
+        return reply(405, '{"error":"Method Not Allowed"}', { Allow: 'GET' });
+      const icao24 = (
+        new URL(req.url || '/', 'http://localhost').searchParams.get(
+          'icao24',
+        ) || ''
+      ).toLowerCase();
+      if (!/^[0-9a-f]{6}$/.test(icao24))
+        return reply(400, '{"error":"icao24 must be 6 hex digits"}');
+      try {
+        reply(200, await lookupAircraft(icao24));
+      } catch (error) {
+        if (Date.now() >= _lookupRetryAt) {
+          _lookupRetryAt = Date.now() + LOOKUP_COOLDOWN_MS;
+          console.warn('[adsb.fi lookup]', error?.message || error);
+        }
+        reply(502, '{"error":"adsb.fi lookup failed"}');
+      }
+    });
     server.middlewares.use('/api/flights', async (req, res, next) => {
       try {
         // This mount also matches its /track route, served by its own handler.

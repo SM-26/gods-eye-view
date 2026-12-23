@@ -223,6 +223,42 @@ function feedSource(response, fallback) {
     : fallback;
 }
 
+/** prism26: how old OpenSky's fix of the followed aircraft may be before adsb.fi is asked too. */
+const TRACKED_FIX_MAX_AGE_S = 30;
+
+/**
+ * prism26: the snapshot with the followed aircraft's row taken from adsb.fi
+ * when OpenSky lacks it or its fix is old. The newer fix wins, so the contact
+ * never moves back; any failure leaves the snapshot as it was.
+ */
+async function withTrackedAircraft(payload, id, { fetchImpl, now, signal }) {
+  if (!id || !Array.isArray(payload?.states)) return payload;
+  const isTracked = (row) =>
+    Array.isArray(row) && String(row[0]).trim().toLowerCase() === id;
+  const fixTime = (row) => (row && row[6] != null ? Number(row[3]) || 0 : 0);
+  const reported = payload.states.find(isTracked);
+  if (now() / 1000 - fixTime(reported) <= TRACKED_FIX_MAX_AGE_S) return payload;
+  try {
+    const { response, payload: found } = await readResponse(
+      fetchImpl,
+      `/api/flights/lookup?icao24=${id}`,
+      { signal },
+      'adsb.fi',
+    );
+    const row = response.ok && found?.states?.find(isTracked);
+    if (!row || fixTime(row) <= fixTime(reported)) return payload;
+    return {
+      ...payload,
+      states: [...payload.states.filter((other) => !isTracked(other)), row],
+      typeByIcao: { ...payload.typeByIcao, ...found.typeByIcao },
+      emergencyByIcao: { ...payload.emergencyByIcao, ...found.emergencyByIcao },
+    };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return payload;
+  }
+}
+
 /** The flights feed (/api/flights); no request starts during construction. */
 export function createFlightSource({
   fetchImpl = defaultFetch,
@@ -244,8 +280,13 @@ export function createFlightSource({
         'Flights',
       );
       if (!response.ok) throw openSkyError(response);
+      const merged = await withTrackedAircraft(
+        payload,
+        query.atMs === undefined ? query.trackedId : null,
+        { fetchImpl, now, signal },
+      );
       return {
-        ...openSkySnapshot(payload, {
+        ...openSkySnapshot(merged, {
           // A fallback provider names itself in X-Flight-Source.
           source:
             header(response, 'x-flight-source') ||

@@ -69,7 +69,15 @@ export function createCivilFlightLayer({
   });
   parts.ingestion = createIngestion({
     feed: flightState.feed,
-    getQuery: (viewer) => flightQuery(viewer || flightState._viewer),
+    getQuery: (viewer) => {
+      // prism26: the followed aircraft, or the one a link waits for.
+      const trackedId =
+        flightState._trackedIcao ?? flightState._pendingTrackingRestore?.id;
+      return {
+        ...flightQuery(viewer || flightState._viewer),
+        ...(trackedId ? { trackedId } : {}),
+      };
+    },
     applySnapshot: (snapshot, viewer, options) => {
       // At another time the snapshot takes the place of every contact: how
       // each moved belongs to the time the clock left. Back at live too, but

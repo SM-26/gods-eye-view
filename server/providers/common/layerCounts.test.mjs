@@ -210,8 +210,8 @@ test('OpenSky: the count endpoint reports when the aircraft were observed', asyn
   plugin.configureServer({
     middlewares: {
       use(route, handler) {
-        assert.equal(route, '/api/flights');
-        flights = handler;
+        // prism26: the plugin also serves /api/flights/lookup.
+        if (route === '/api/flights') flights = handler;
       },
     },
   });
